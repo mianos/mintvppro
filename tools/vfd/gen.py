@@ -58,6 +58,15 @@ def main() -> None:
         decls.append(f"inline constexpr Cell k{name} = {{{a['x']}, {a['y']}, {a['w']}, {a['h']}, {len(glow)}}};")
         glow.extend(b)
 
+    def cells(name: str, items: list) -> None:
+        decls.append(f"inline constexpr Cell {name}[{len(items)}] = {{")
+        for a in items:
+            b = base64.b64decode(a["px"])
+            assert len(b) == a["w"] * a["h"]
+            decls.append(f"    {{{a['x']}, {a['y']}, {a['w']}, {a['h']}, {len(glow)}}},")
+            glow.extend(b)
+        decls.append("};")
+
     font("Big", d["big"])
     font("Half", d["half"])
     font("Small", d["small"])
@@ -69,6 +78,7 @@ def main() -> None:
     for i, x in enumerate(dp["xs"]):
         decls.append(f"inline constexpr Cell kDp{i} = {{{x}, {dp['y']}, {dp['w']}, {dp['h']}, {len(glow)}}};")
     glow.extend(base64.b64decode(dp["px"]))
+    cells("kBars", d["bars"])
 
     (MAIN / "vfd_bg.bin").write_bytes(bg)
     (MAIN / "vfd_glow.bin").write_bytes(bytes(glow))

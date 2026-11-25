@@ -46,6 +46,16 @@ void lightTemp(Band& b, int first, const Cell& dp, const Cell& up, const Cell& d
     if (has && trend == Trend::Falling) light(b, down, kFilterRamp);
 }
 
+// The last ten seconds before the minute rolls over: the amber pips under GRID go
+// out one a second, from the top, so the bottom one goes out on the minute and is
+// the mark to start a watch on.
+constexpr int kPips = 10;
+
+void lightPips(Band& b, int sec) {
+    if (sec < 60 - kPips) return;
+    for (int i = kPips - (60 - sec); i < kPips; ++i) light(b, kBars[i], kFilterRamp);
+}
+
 // The date row has six 14-segment characters, so main.cpp's status messages are
 // shortened to a word.
 std::string_view shortMessage(std::string_view m) {
@@ -96,4 +106,6 @@ void drawVfdFace(Band& b, const FaceState& s) {
         row = text::padded(s.now.tm_mday, 2) + " " + std::string(kMonths[s.now.tm_mon % 12]);
     }
     for (int i = 0; i < 6; ++i) light(b, kAlnum, kAlnumX[i], row[i], kFilterRamp);
+
+    if (s.timeValid) lightPips(b, s.now.tm_sec);
 }

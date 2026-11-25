@@ -240,6 +240,15 @@ function moon(c, mode, x, y) {
             draw(c, mode) { annLabel(c, mode, xAmpm, AMPM_Y[1], 'PM', AMPM_FONT); }};
 }
 
+// Seconds pips: the last ten seconds before the minute rolls over, in the amber
+// panel under GRID. They drain downwards, so the bottom one goes out on the minute
+// and is the mark to start a watch on.
+const BARS = {x: 6, y: 163, w: 14, h: 5, pitch: 7, n: 10};
+const BAR_Y = [...Array(BARS.n)].map((_, i) => BARS.y + i * BARS.pitch);
+function barPath(c, y) {
+  return () => { c.beginPath(); c.roundRect(BARS.x, y, BARS.w, BARS.h, 1.5); };
+}
+
 function annLabel(c, mode, x, y, text, font = LABEL_FONT) {
   const p = () => { c.font = font; c.textBaseline = 'top'; c.fillText(text, x, y); };
   if (mode === 'lit') {
@@ -283,6 +292,7 @@ function background() {
   ghostColour = GHOST;
   ghostColour = FILTER_GHOST;
   for (const [x, y] of DP) ghost(c, dpPath(c, x, y));
+  for (const y of BAR_Y) ghost(c, barPath(c, y));
   ghostColour = GHOST;
 
 
@@ -365,6 +375,10 @@ function face(id, art, o) {
   [...(o.sunset || '')].forEach((chr, i) => put(TINY, art.tiny, i, chr));
   for (const k of o.ann) { const a = art.ann[k]; addGlow(fb, a.x, a.y, a.w, a.h, a.px, a.filter ? art.filterRamp : art.ramp); }
   for (const [x, y] of DP) addGlow(fb, x - 6, y - 6, 12, 12, art.dp, art.filterRamp);
+  for (let i = 0; i < (o.secs || 0); i++) {
+    const a = art.bars[BARS.n - o.secs + i];
+    addGlow(fb, a.x, a.y, a.w, a.h, a.px, art.filterRamp);
+  }
   const c = document.getElementById(id).getContext('2d'), img = c.createImageData(W, W);
   for (let i = 0; i < fb.length; i++) img.data.set([...unpack(fb[i]), 255], i * 4);
   c.putImageData(img, 0, 0);
@@ -383,6 +397,8 @@ document.fonts.load(LABEL_FONT).then(() => {
     ann: Object.fromEntries(Object.entries(ANN).map(([k, a]) =>
       [k, {...a, px: glowCell(c => a.draw(c, 'lit'), a.w, a.h, a.x, a.y)}])),
     dp: glowCell(c => lit(c, dpPath(c, 6, SMALL.y + SMALL.h)), 12, 12, 0, SMALL.y + SMALL.h - 6),
+    bars: BAR_Y.map(y => ({x: BARS.x - 4, y: y - 4, w: BARS.w + 8, h: BARS.h + 8,
+                           px: glowCell(c => lit(c, barPath(c, y)), BARS.w + 8, BARS.h + 8, BARS.x - 4, y - 4)})),
   };
   if (location.hash === '#export') {
     const font = (f, fc) => ({w: fc.cw, h: fc.ch, y: f.y - PAD, xs: f.xs.map(x => x - PAD), chars: f.chars,
@@ -392,13 +408,14 @@ document.fonts.load(LABEL_FONT).then(() => {
       big: font(BIG, art.big), half: font(HALF, art.half), small: font(SMALL, art.small), alnum: font(ALNUM, art.alnum), tiny: font(TINY, art.tiny),
       ann: Object.fromEntries(Object.entries(art.ann).map(([k, a]) => [k, {x: a.x, y: a.y, w: a.w, h: a.h, px: b64(a.px)}])),
       dp: {w: 12, h: 12, xs: DP.map(([x]) => x - 6), y: DP[0][1] - 6, px: b64(art.dp)},
+      bars: art.bars.map(a => ({x: a.x, y: a.y, w: a.w, h: a.h, px: b64(a.px)})),
     });
     document.getElementById('out').hidden = false;
     return;
   }
   face('a', art, {time: '1047', temps: '-08182', date: '15 OCT', ann: ['wifi', 'net', 'pm', 'colon', 'downGrid', 'downOut',
-                                                                                'sync', 'sun', 'tinyColon'], sunset: ' 707'});
-  face('b', art, {time: ' 705', temps: ' 12-1-', date: ' 3 JAN', ann: ['am', 'moon', 'tinyColon'], sunset: ' 707'});
+                                                                                'sync', 'sun', 'tinyColon'], sunset: ' 707', secs: 10});
+  face('b', art, {time: ' 705', temps: ' 12-1-', date: ' 3 JAN', ann: ['am', 'moon', 'tinyColon'], sunset: ' 707', secs: 4});
   document.getElementById('big').getContext('2d').drawImage(document.getElementById('a'), 0, 0);
 });
 </script>

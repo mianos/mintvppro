@@ -23,6 +23,9 @@ the date. There are two clock faces, chosen on the settings page:
   - The sun, moon and sunset time sit behind an amber filter, as do the
     power, temperature and date.
   - **AM / PM:** tiny, stacked at the right end; the one that applies is lit.
+  - **Seconds pips:** in the last ten seconds of every minute the ten amber pips
+    under GRID go out one a second, from the top. The bottom one goes out on the
+    minute, and is the mark to start a watch on.
 - **Nixie tubes:** the whole screen is one glass tube with four glowing digits,
   standing on a wooden base with the grid power, outside temperature and date on a
   brass plate. The
