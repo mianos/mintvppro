@@ -143,6 +143,8 @@ void Display::init() {
     ESP_ERROR_CHECK(spi_bus_initialize(kHost, &bus, SPI_DMA_CH_AUTO));
 
     free_ = xSemaphoreCreateCounting(2, 2);
+    lock_ = xSemaphoreCreateMutex();
+    assert(lock_);
 
     esp_lcd_panel_io_handle_t io = nullptr;
     esp_lcd_panel_io_spi_config_t io_cfg = {};
@@ -188,6 +190,7 @@ void Display::setBrightness(uint32_t duty) {
 }
 
 void Display::render(const std::function<void(Band&)>& draw) {
+    xSemaphoreTake(lock_, portMAX_DELAY);
     for (int y = 0; y < kHeight; y += kBandRows) {
         int rows = std::min(kBandRows, kHeight - y);
         xSemaphoreTake(free_, portMAX_DELAY);
@@ -197,4 +200,5 @@ void Display::render(const std::function<void(Band&)>& draw) {
         draw(band);
         ESP_ERROR_CHECK(esp_lcd_panel_draw_bitmap(panel_, 0, y, kWidth, y + rows, px));
     }
+    xSemaphoreGive(lock_);
 }

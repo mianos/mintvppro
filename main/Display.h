@@ -20,6 +20,11 @@ public:
 
     Band(uint16_t* px, int y0, int height) : px_(px), y0_(y0), h_(height) {}
 
+    int top() const { return y0_; }
+    int height() const { return h_; }
+    // Pixels as the panel takes them: big-endian RGB565.
+    const uint16_t* data() const { return px_; }
+
     void fill(uint16_t color);
     // Copies a w x h image of big-endian RGB565 pixels (the panel's byte order).
     void blit(int x, int y, int w, int h, const uint8_t* px);
@@ -40,6 +45,7 @@ class Display {
 public:
     static constexpr int kWidth = 240;
     static constexpr int kHeight = 240;
+    static constexpr int kBandRows = 40;
 
     void init();
     // 0 = off, 1023 = full.
@@ -47,7 +53,6 @@ public:
     void render(const std::function<void(Band&)>& draw);
 
 private:
-    static constexpr int kBandRows = 40;
     static bool onTransDone(esp_lcd_panel_io_handle_t, esp_lcd_panel_io_event_data_t*, void* ctx);
 
     esp_lcd_panel_handle_t panel_ = nullptr;
@@ -55,4 +60,7 @@ private:
     int next_ = 0;
     // Counts free band buffers; the SPI done-callback returns them.
     SemaphoreHandle_t free_ = nullptr;
+    // One render at a time: the buffer count and the done-callback are only
+    // correct while a single frame is in flight.
+    SemaphoreHandle_t lock_ = nullptr;
 };

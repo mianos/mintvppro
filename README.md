@@ -25,7 +25,9 @@ the date. There are two clock faces, chosen on the settings page:
   - **AM / PM:** tiny, stacked at the right end; the one that applies is lit.
   - **Seconds pips:** in the last ten seconds of every minute the ten amber pips
     under GRID go out one a second, from the top. The bottom one goes out on the
-    minute, and is the mark to start a watch on.
+    minute, and is the mark to start a watch on. They are offset half a step from
+    each other so they read as separate ticks rather than one bar, and their
+    unlit slots stay faintly visible so the countdown is a scale that empties.
 - **Nixie tubes:** the whole screen is one glass tube with four glowing digits,
   standing on a wooden base with the grid power, outside temperature and date on a
   brass plate. The
@@ -112,6 +114,23 @@ at once. The state is also in `/healthz` as `internet`, `internet_rtt_ms` and
 The check says nothing about DNS or throughput — it is the path out of the house,
 which is what a clock with a NET lamp is for. Point `net_check` at something in
 your own provider if 1.1.1.1 disagrees with the rest of the network.
+
+## Looking at the screen
+
+`GET /frame?y=N` sends back the 40 scanlines from row N of the face as text, two
+pixels per character of brightness (` .:-=+*#%@`, darkest first):
+
+    curl -s "http://nmtv-clock.mianos.com/frame?y=160"
+
+It repaints the face before sampling, so the answer is the scene as it is now
+rather than whatever a buffer last held. That means it is useful at about one
+call a second, which is enough to check the countdown, and not as a live view.
+Band rows are 0, 40, ... 200; `y` snaps down to the band it falls in.
+
+Renders are serialised by a mutex. Without one, two callers each take a band
+buffer and the done-callback hands its free token back to whichever task is
+waiting, so a buffer can be rewritten while its transfer is still queued. It
+looked fine for about ten seconds and then wedged the HTTP task for good.
 
 ## Where the project lives
 

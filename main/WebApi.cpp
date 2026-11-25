@@ -102,6 +102,7 @@ void WebApi::register_routes() {
       {.uri = "/reboot", .method = HTTP_POST, .handler = reboot_post_handler, .user_ctx = this},
       {.uri = "/repartition", .method = HTTP_GET, .handler = repartition_get_handler, .user_ctx = this},
       {.uri = "/repartition", .method = HTTP_POST, .handler = repartition_post_handler, .user_ctx = this},
+      {.uri = "/frame", .method = HTTP_GET, .handler = frame_get_handler, .user_ctx = this},
   };
   // start() has raised the table to 32 slots, and a failure here is logged rather
   // than fatal: a missing endpoint should not cost the ones after it.
@@ -147,6 +148,44 @@ esp_err_t WebApi::repartition_get_handler(httpd_req_t* req) {
            " at " + text::hex(p->address) + " size " + text::hex(p->size) + "\n";
   }
   esp_partition_iterator_release(it);
+  return httpd_resp_send(req, out.data(), out.size());
+}
+
+// The 40 rows from y, two pixels per character of brightness, for reading the
+// panel back without a camera. It repaints the face rather than sampling a band,
+// so the answer is the scene as it is now.
+esp_err_t WebApi::frame_get_handler(httpd_req_t* req) {
+  auto* self = static_cast<WebApi*>(req->user_ctx);
+  static constexpr char kShade[] = " .:-=+*#%@";
+  static std::string out;  // 4.8 KB, and the httpd stack is only 4 KB
+
+  char query[32];
+  char value[8];
+  int y = 0;
+  if (httpd_req_get_url_query_str(req, query, sizeof query) == ESP_OK &&
+      httpd_query_key_value(query, "y", value, sizeof value) == ESP_OK) {
+    y = text::toInt(value).value_or(0);
+  }
+  const int bands = Display::kHeight / Display::kBandRows;
+  y = std::clamp(y / Display::kBandRows, 0, bands - 1) * Display::kBandRows;
+
+  out.clear();
+  self->display_.render([&](Band& b) {
+    if (b.top() != y) return;
+    const uint16_t* px = b.data();
+    for (int row = 0; row < b.height(); ++row) {
+      for (int x = 0; x < Band::kWidth; x += 2) {
+        int sum = 0;
+        for (int dx = 0; dx < 2; ++dx) {
+          const uint16_t v = __builtin_bswap16(px[row * Band::kWidth + x + dx]);
+          sum += 3 * ((v >> 11) * 255 / 31) + 6 * (((v >> 5) & 0x3F) * 255 / 63) + (v & 0x1F) * 255 / 31;
+        }
+        out += kShade[std::min(9, (sum / 20) * 10 / 256)];
+      }
+      out += '\n';
+    }
+  });
+  httpd_resp_set_type(req, "text/plain");
   return httpd_resp_send(req, out.data(), out.size());
 }
 
