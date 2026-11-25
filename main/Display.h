@@ -51,6 +51,9 @@ public:
     // 0 = off, 1023 = full.
     void setBrightness(uint32_t duty);
     void render(const std::function<void(Band&)>& draw);
+    // Repaints one band at `top` (a multiple of kBandRows) and nothing else, for
+    // changes small enough that a whole frame would be seen as a shimmer.
+    void renderStrip(int top, const std::function<void(Band&)>& draw);
 
 private:
     static bool onTransDone(esp_lcd_panel_io_handle_t, esp_lcd_panel_io_event_data_t*, void* ctx);

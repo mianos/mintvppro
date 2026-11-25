@@ -243,7 +243,7 @@ extern "C" void app_main(void) {
         // running: the colon is off for the first 120 ms of each second.
         timeval tv = {};
         gettimeofday(&tv, nullptr);
-        face.colonDark = tv.tv_usec < 120 * 1000;
+        face.colonDark = tv.tv_usec < 200 * 1000;
         // RTC keeps time across soft resets, so a plausible year means synced.
         face.timeValid = face.now.tm_year + 1900 >= 2025;
         face.net = s_net;
@@ -279,7 +279,17 @@ extern "C" void app_main(void) {
         }
 
         if (!(face == shown)) {
-            display.render([&](Band& b) { drawClockFace(b, face); });
+            // The colon alone changing repaints only the bands it sits in: a whole
+            // frame twice a second is a visible shimmer at this pixel clock.
+            FaceState probe = face;
+            probe.colonDark = shown.colonDark;
+            if (probe == shown) {
+                const auto colon = [&](Band& b) { drawClockFace(b, face); };
+                display.renderStrip(40, colon);
+                display.renderStrip(80, colon);
+            } else {
+                display.render([&](Band& b) { drawClockFace(b, face); });
+            }
             shown = face;
         }
         vTaskDelay(pdMS_TO_TICKS(20));

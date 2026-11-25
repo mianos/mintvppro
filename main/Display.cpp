@@ -202,3 +202,14 @@ void Display::render(const std::function<void(Band&)>& draw) {
     }
     xSemaphoreGive(lock_);
 }
+
+void Display::renderStrip(int top, const std::function<void(Band&)>& draw) {
+    xSemaphoreTake(lock_, portMAX_DELAY);
+    xSemaphoreTake(free_, portMAX_DELAY);
+    uint16_t* px = buf_[next_];
+    next_ ^= 1;
+    Band band(px, top, kBandRows);
+    draw(band);
+    ESP_ERROR_CHECK(esp_lcd_panel_draw_bitmap(panel_, 0, top, kWidth, top + kBandRows, px));
+    xSemaphoreGive(lock_);
+}
