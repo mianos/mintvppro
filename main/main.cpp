@@ -171,6 +171,7 @@ extern "C" void app_main(void) {
     static WifiWebContext webCtx(&wifi);
     static TouchKey key;
     static WebApi web(&webCtx, settings, key, display);
+    web.setPaint([&face](Band& b) { drawClockFace(b, face); });
     if (web.start() != ESP_OK) ESP_LOGE(TAG, "web server failed to start, OTA unavailable");
 
     wifi_config_t sta = {};

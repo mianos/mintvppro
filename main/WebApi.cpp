@@ -152,15 +152,16 @@ esp_err_t WebApi::repartition_get_handler(httpd_req_t* req) {
 }
 
 // The 40 rows from y, two pixels per character of brightness, for reading the
-// panel back without a camera. It repaints the face rather than sampling a band,
+// panel back without a camera. It paints the face and converts the band asked for,
 // so the answer is the scene as it is now.
 esp_err_t WebApi::frame_get_handler(httpd_req_t* req) {
   auto* self = static_cast<WebApi*>(req->user_ctx);
   static constexpr char kShade[] = " .:-=+*#%@";
   static std::string out;  // 4.8 KB, and the httpd stack is only 4 KB
+  if (!self->paint_) return httpd_resp_send_404(req);
 
   char query[32];
-  char value[8];
+  char value[8]{};
   int y = 0;
   if (httpd_req_get_url_query_str(req, query, sizeof query) == ESP_OK &&
       httpd_query_key_value(query, "y", value, sizeof value) == ESP_OK) {
@@ -169,11 +170,16 @@ esp_err_t WebApi::frame_get_handler(httpd_req_t* req) {
   const int bands = Display::kHeight / Display::kBandRows;
   y = std::clamp(y / Display::kBandRows, 0, bands - 1) * Display::kBandRows;
 
+  // Convert inside the callback: the buffer goes back to the panel as soon as
+  // its transfer finishes, so it must not be read afterwards.
+  bool got = false;
   out.clear();
   self->display_.render([&](Band& b) {
+    self->paint_(b);
     if (b.top() != y) return;
+    got = true;
     const uint16_t* px = b.data();
-    for (int row = 0; row < b.height(); ++row) {
+    for (int row = 0; row < Display::kBandRows; ++row) {
       for (int x = 0; x < Band::kWidth; x += 2) {
         int sum = 0;
         for (int dx = 0; dx < 2; ++dx) {
@@ -185,6 +191,7 @@ esp_err_t WebApi::frame_get_handler(httpd_req_t* req) {
       out += '\n';
     }
   });
+  if (!got) return httpd_resp_send_404(req);
   httpd_resp_set_type(req, "text/plain");
   return httpd_resp_send(req, out.data(), out.size());
 }

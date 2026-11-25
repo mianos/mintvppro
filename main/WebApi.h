@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <functional>
 
 #include "Display.h"
 #include "esp_attr.h"
@@ -26,6 +27,9 @@ class WebApi : public WifiWebServer {
   WebApi(WifiWebContext* ctx, Settings& settings, const TouchKey& key, Display& display)
       : WifiWebServer(ctx), settings_(settings), key_(key), display_(display) {}
 
+  // How to paint the face, set once by main so /frame can redraw it.
+  void setPaint(std::function<void(Band&)> paint) { paint_ = std::move(paint); }
+
  protected:
   void register_routes() override;
   void populate_healthz_fields(WebContext* ctx, JsonWrapper& json) override;
@@ -44,4 +48,5 @@ class WebApi : public WifiWebServer {
   Settings& settings_;
   const TouchKey& key_;
   Display& display_;
+  std::function<void(Band&)> paint_;
 };

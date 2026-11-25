@@ -122,10 +122,20 @@ pixels per character of brightness (` .:-=+*#%@`, darkest first):
 
     curl -s "http://nmtv-clock.mianos.com/frame?y=160"
 
-It repaints the face before sampling, so the answer is the scene as it is now
-rather than whatever a buffer last held. That means it is useful at about one
-call a second, which is enough to check the countdown, and not as a live view.
-Band rows are 0, 40, ... 200; `y` snaps down to the band it falls in.
+It is useful at about one call a second, which is enough to check the countdown,
+and not as a live view. Band rows are 0, 40, ... 200; `y` snaps down to the band
+it falls in. It paints the face and sends what it painted, so the answer is the
+scene as it is now.
+
+Two things here are easy to get wrong, and both were:
+
+- **Paint, do not sample.** `main` installs the painter with `setPaint`, and the
+  handler calls it for every band before converting the one it wants. An earlier
+  version only copied the band, so it sent whatever a buffer last held — and
+  since the two band buffers alternate, requests two bands apart came back
+  identical, and each call left a stale frame on the panel.
+- **Convert inside the callback.** A buffer goes back to the panel as soon as its
+  transfer finishes, so it cannot be read after `render()` returns.
 
 Renders are serialised by a mutex. Without one, two callers each take a band
 buffer and the done-callback hands its free token back to whichever task is
