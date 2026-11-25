@@ -59,7 +59,7 @@ void drawNixieFace(Band& b, const FaceState& s) {
             const uint8_t* glow = kNixieGlowStart + digits[i] * kCellW * kCellH;
             b.addGlow(kDigitCx[i] - kCellW / 2, kCellY, kCellW, kCellH, glow, kRamp);
         }
-        if (s.now.tm_sec % 2 == 0) {
+        if (!s.colonDark) {
             b.addGlow(kColonX, kColonY, kColonW, kColonH, kNixieGlowStart + kColonOffset, kRamp);
         }
     }

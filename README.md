@@ -22,6 +22,8 @@ the date. There are two clock faces, chosen on the settings page:
     last hour before sunset.
   - The sun, moon and sunset time sit behind an amber filter, as do the
     power, temperature and date.
+  - **Colon:** the separator goes dark for the first eighth of a second of every
+    second, so it ticks with the time rather than blinking on and off over two.
   - **AM / PM:** tiny, stacked at the right end; the one that applies is lit.
   - **Seconds pips:** in the last ten seconds of every minute the ten amber pips
     under GRID go out one a second, from the top. The bottom one goes out on the

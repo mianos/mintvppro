@@ -93,7 +93,7 @@ void drawVfdFace(Band& b, const FaceState& s) {
                                   char('0' + s.now.tm_min % 10)};
         for (int i = 0; i < 3; ++i) light(b, kBig, kBigX[i], time[i]);
         light(b, s.now.tm_hour >= 12 ? kPm : kAm);
-        if (s.now.tm_sec % 2 == 0) light(b, kColon);
+        if (!s.colonDark) light(b, kColon);
     }
 
     lightTemp(b, 0, kDp0, kUpGrid, kDownGrid, s.hasGrid, s.gridTenths, s.gridTrend);

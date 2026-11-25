@@ -14,6 +14,7 @@
 #include <cstdlib>
 #include <ctime>
 #include <string>
+#include <sys/time.h>
 
 #include "esp_event.h"
 #include "esp_log.h"
@@ -238,6 +239,11 @@ extern "C" void app_main(void) {
 
         time_t now = time(nullptr);
         localtime_r(&now, &face.now);
+        // A short dark tick off the top of every second, like a clock that is
+        // running: the colon is off for the first 120 ms of each second.
+        timeval tv = {};
+        gettimeofday(&tv, nullptr);
+        face.colonDark = tv.tv_usec < 120 * 1000;
         // RTC keeps time across soft resets, so a plausible year means synced.
         face.timeValid = face.now.tm_year + 1900 >= 2025;
         face.net = s_net;
