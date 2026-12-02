@@ -52,10 +52,12 @@ The touch button is on the front.
 ## First start
 
 1. Power the clock from its USB-C port.
-2. The screen says `USE ESPTOUCH V2`.
-3. Use the ESP-Touch app on your phone (version 2) to send your Wi-Fi name and
-   password to the clock.
-4. The clock joins Wi-Fi, gets the time from the internet, and starts working.
+2. The screen says `SETUP`, and the clock offers a Wi-Fi network of its own:
+   `nmtv-clock-setup` (its name, then `-setup`).
+3. Join that network from a phone or a laptop. The setup page opens by itself; if
+   it does not, browse to `http://192.168.4.1/`.
+4. Choose your Wi-Fi network, type the password, and press **Save and connect**.
+5. The clock joins, the setup network disappears, and the time appears.
 
 ## Settings page
 

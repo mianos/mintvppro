@@ -60,8 +60,8 @@ void lightPips(Band& b, int sec) {
 // shortened to a word.
 std::string_view shortMessage(std::string_view m) {
     if (m.starts_with("NO INTERNET")) return "NO NET";
-    if (m.starts_with("USE ESPTOUCH")) return "SETUP";
     if (m.starts_with("WIFI RESET")) return "RESET";
+    if (m.starts_with("WIFI SETUP")) return "SETUP";
     if (m.starts_with("WIFI")) return "WIFI";
     if (m.starts_with("NTP")) return "NTP";
     if (m.starts_with("STARTING")) return "START";

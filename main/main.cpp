@@ -1,6 +1,7 @@
 // mintvpro — desk clock for the GeekMagic SmallTV Pro.
 //
-// Wi-Fi: ESP-Touch v2 provisioning on first boot (mianesp WiFiManager), then SNTP.
+// Wi-Fi: an access point with a setup form on first boot (mianesp WiFiManager),
+//        then SNTP. The button's 10 s hold forgets the network and reopens it.
 // OTA: POST the .bin to /firmware (see WebApi.h).
 // Touch key: tap steps the backlight dimmer, wrapping to brightest (saved in NVS);
 //            hold 10 s within a minute of power-on clears Wi-Fi and reboots into provisioning.
@@ -44,6 +45,10 @@
 namespace {
 
 const char* TAG = "clock";
+
+// The access point the clock offers while it has no network: the build-time
+// hostname, so what a phone lists is the name the README and the page use.
+constexpr char kPortalSsid[] = CONFIG_CLOCK_HOSTNAME "-setup";
 
 constexpr uint32_t kBrightness[] = {40, 120, 300, 600, 1023};
 constexpr int kLevels = sizeof(kBrightness) / sizeof(kBrightness[0]);
@@ -158,7 +163,7 @@ extern "C" void app_main(void) {
     face.message = "STARTING";
     display.render([&](Band& b) { drawClockFace(b, face); });
 
-    static WiFiManager wifi(nvs, onIpEvent, nullptr);
+    static WiFiManager wifi(nvs, onIpEvent, nullptr, false, /*ap_portal=*/true, kPortalSsid);
     // Build-time hostname only seeds a fresh device; after that the page owns it.
     // The MQTT identity follows the same name, so a second clock flashed from this
     // tree does not share (and fight over) one LWT topic.
@@ -173,7 +178,8 @@ extern "C" void app_main(void) {
     static TouchKey key;
     static WebApi web(&webCtx, settings, key, display);
     web.setPaint([&face](Band& b) { drawClockFace(b, face); });
-    if (web.start() != ESP_OK) ESP_LOGE(TAG, "web server failed to start, OTA unavailable");
+    // Started by the loop once the clock has an address: port 80 belongs to
+    // whoever binds it first, and the setup portal binds it too.
 
     wifi_config_t sta = {};
     if (esp_wifi_get_config(WIFI_IF_STA, &sta) == ESP_OK && sta.sta.ssid[0] == '\0') {
@@ -196,6 +202,7 @@ extern "C" void app_main(void) {
 
     FaceState shown;
     bool wasPressed = false;
+    bool webUp = false;
     TickType_t pressStart = 0;
     bool otaPending = otaPendingVerify();
     TickType_t lastOnline = xTaskGetTickCount();
@@ -223,9 +230,30 @@ extern "C" void app_main(void) {
 
         if (s_net == NetState::Online) {
             lastOnline = tick;
-        } else if (s_net == NetState::Connecting && tick - lastOnline > kOfflineRestart) {
-            ESP_LOGE(TAG, "offline for 3 min, restarting");
-            esp_restart();
+            if (!webUp) {
+                webUp = web.start() == ESP_OK;
+                if (!webUp) ESP_LOGE(TAG, "web server failed to start, OTA unavailable");
+            }
+        } else if (webUp) {
+            // Let go of port 80 before the portal asks for it: a clock whose
+            // router has gone opens its access point after a run of failed joins,
+            // and the first server to bind answers 192.168.4.1 with this page.
+            if (web.stop() == ESP_OK) {
+                webUp = false;
+            } else {
+                ESP_LOGW(TAG, "web server did not stop; the portal may not get port 80");
+            }
+        }
+
+        if (s_net == NetState::Connecting && tick - lastOnline > kOfflineRestart) {
+            // Not while the setup access point is up: a restart would drop it in
+            // the middle of someone typing their password.
+            if (WiFiManager::portalActive()) {
+                lastOnline = tick;
+            } else {
+                ESP_LOGE(TAG, "offline for 3 min, restarting");
+                esp_restart();
+            }
         }
 
         if (otaPending && s_net == NetState::Online) {
@@ -267,8 +295,8 @@ extern "C" void app_main(void) {
             display.render([&](Band& b) { drawClockFace(b, face); });
             ESP_LOGW(TAG, "touch held 10 s: clearing Wi-Fi credentials");
             wifi.clear();  // reboots
-        } else if (face.net == NetState::Unprovisioned) {
-            face.message = "USE ESPTOUCH V2";
+        } else if (face.net == NetState::Unprovisioned || WiFiManager::portalActive()) {
+            face.message = "WIFI SETUP";
         } else if (!face.timeValid) {
             face.message = face.net == NetState::Online ? "NTP SYNC..." : "WIFI...";
         } else if (!face.internet && NetWatch::downForS() >= 60) {

@@ -13,7 +13,8 @@
 //   GET  /log        recent ESP_LOG output; ?prev for the previous boot's tail
 //   GET  /           settings page
 //   GET/POST /config settings as JSON (plus "hostname"); POST applies any subset
-//   POST /reboot     plain restart (mianesp's /reset also clears Wi-Fi)
+//   POST /reboot     plain restart (mianesp's /reset also clears Wi-Fi and
+//                    restarts into the setup access point)
 //   GET/POST /repartition  current partition layout; install a new table
 //   GET  /frame?y=N  the 40 rows from N of the face, two pixels per character of
 //                    luminance; for reading the panel without a camera
