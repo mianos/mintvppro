@@ -203,6 +203,10 @@ extern "C" void app_main(void) {
     FaceState shown;
     bool wasPressed = false;
     bool webUp = false;
+    // A failed start is retried a second later: the portal closes a beat after
+    // the address arrives, and asking every loop turned that into a page of
+    // errors in the log.
+    TickType_t webRetryAt = 0;
     TickType_t pressStart = 0;
     bool otaPending = otaPendingVerify();
     TickType_t lastOnline = xTaskGetTickCount();
@@ -230,9 +234,12 @@ extern "C" void app_main(void) {
 
         if (s_net == NetState::Online) {
             lastOnline = tick;
-            if (!webUp) {
+            if (!webUp && tick >= webRetryAt) {
                 webUp = web.start() == ESP_OK;
-                if (!webUp) ESP_LOGE(TAG, "web server failed to start, OTA unavailable");
+                if (!webUp) {
+                    ESP_LOGE(TAG, "web server failed to start, OTA unavailable");
+                    webRetryAt = tick + pdMS_TO_TICKS(1000);
+                }
             }
         } else if (webUp) {
             // Let go of port 80 before the portal asks for it: a clock whose
