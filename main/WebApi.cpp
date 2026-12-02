@@ -117,6 +117,9 @@ void WebApi::populate_healthz_fields(WebContext*, JsonWrapper& json) {
   json.AddItem("touch_baseline", static_cast<int>(key_.baseline()));
   const esp_app_desc_t* desc = esp_app_get_description();
   json.AddItem("version", std::string(desc->version));
+  // Which ESP-IDF built this image: the commit says what the code was, this
+  // says what compiled it, and they move independently.
+  json.AddItem("idf", std::string(desc->idf_ver));
   json.AddItem("partition", std::string(esp_ota_get_running_partition()->label));
   json.AddItem("uptime_s", static_cast<int>(esp_timer_get_time() / 1000000));
   json.AddItem("heap_free", static_cast<int>(esp_get_free_heap_size()));
